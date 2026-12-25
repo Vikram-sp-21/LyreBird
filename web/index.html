@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LyreBird Studio — From-Scratch Voice AI</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-orb orb-a"></div>
+  <div class="bg-orb orb-b"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="22" height="22" fill="none">
+          <path d="M5 18c4-9 8-12 11-12 3 0 5 3 5 6 0 4-3 7-7 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M4 24c6 0 11-2 16-6 3-2.5 5-4 8-4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity="0.75"/>
+          <circle cx="21" cy="10" r="1.6" fill="currentColor"/>
+        </svg>
+      </div>
+      <div>
+        <h1>LyreBird <span class="subtle">Studio</span></h1>
+        <p class="tagline">Pure-Python Neural Voice Analyzer &amp; Synthesizer &middot; Zero APIs &middot; Zero External Libraries</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <div id="engineBadge" class="status-pill" title="Active multi-language compute engine">
+        <span id="engineBadgeText">Engine: —</span>
+      </div>
+      <div id="modelBadge" class="status-pill">
+        <span class="dot"></span>
+        <span id="modelBadgeText">Loading model...</span>
+      </div>
+      <button id="openTrainBtn" class="btn btn-ghost">Model Lab</button>
+    </div>
+  </header>
+
+  <main class="studio-grid">
+    <!-- LEFT COLUMN: VOICE INPUT & ANALYSIS -->
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <span class="step-tag">STEP 1</span>
+          <h2>Reference Voice Note</h2>
+        </div>
+        <div class="demo-chips">
+          <button class="chip" data-demo="deep">Try Deep Demo</button>
+          <button class="chip" data-demo="bright">Try Bright Demo</button>
+        </div>
+      </div>
+
+      <div class="input-zone">
+        <label id="dropZone" class="drop-zone" for="fileInput">
+          <input id="fileInput" type="file" accept="audio/*" hidden />
+          <div class="drop-icon">🎙</div>
+          <p class="drop-title">Drop a voice note here or <span>browse</span></p>
+          <p class="drop-sub">Supports WAV natively (MP3, M4A, OGG &amp; WebM decoded in-browser to 16 kHz PCM)</p>
+        </label>
+
+        <div class="record-bar">
+          <button id="recordBtn" class="btn btn-record">
+            <span class="rec-dot"></span>
+            <span id="recordBtnLabel">Record Voice Note</span>
+          </button>
+          <span id="recordTimer" class="mono muted">00:00</span>
+          <canvas id="micMeter" class="mic-meter" width="180" height="32"></canvas>
+        </div>
+      </div>
+
+      <div id="refAudioRow" class="audio-strip hidden">
+        <div class="strip-meta">
+          <span id="refFileName" class="file-label">voice_note.wav</span>
+          <span id="refDuration" class="mono muted">0.0s</span>
+        </div>
+        <audio id="refAudioPlayer" controls></audio>
+      </div>
+
+      <div id="analyzeError" class="alert alert-error hidden"></div>
+
+      <!-- Analysis Results -->
+      <div id="profileEmpty" class="empty-state">
+        <p>Upload, record, or pick a demo voice note to extract pitch, formants, breathiness, glottal shape, and AI voice classification.</p>
+      </div>
+
+      <div id="profileResults" class="profile-results hidden">
+        <div class="hero-metrics">
+          <div class="hero-pitch">
+            <span class="metric-label">MEDIAN PITCH</span>
+            <div class="hero-value">
+              <span id="valF0">—</span>
+              <span class="hero-unit">Hz</span>
+              <span id="valNote" class="note-pill">—</span>
+            </div>
+            <span id="valRange" class="muted small">Range: —</span>
+          </div>
+          <div class="hero-badges">
+            <div class="ai-badge register">
+              <span class="metric-label">AI REGISTER</span>
+              <strong id="valRegister">—</strong>
+              <span id="valRegisterConf" class="small muted">—</span>
+            </div>
+            <div class="ai-badge character">
+              <span class="metric-label">AI CHARACTER</span>
+              <strong id="valCharacter">—</strong>
+              <span id="valCharacterConf" class="small muted">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="canvas-card">
+          <div class="canvas-head">
+            <span>Pitch Contour (YIN)</span>
+            <span id="pitchHover" class="mono small muted">hover to inspect</span>
+          </div>
+          <canvas id="pitchCanvas" width="600" height="150"></canvas>
+        </div>
+
+        <div class="canvas-card small-card">
+          <div class="canvas-head">
+            <span>Extracted Glottal Residual Pulse</span>
+            <span class="small muted">single cycle (LPC inverse filter)</span>
+          </div>
+          <canvas id="glottalCanvas" width="600" height="90"></canvas>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="stat-box"><span class="k">Formants F1 / F2</span><span id="valF12" class="v mono">—</span></div>
+          <div class="stat-box"><span class="k">Formants F3 / F4</span><span id="valF34" class="v mono">—</span></div>
+          <div class="stat-box"><span class="k">Vocal Tract</span><span id="valVtl" class="v mono">—</span></div>
+          <div class="stat-box"><span class="k">HNR</span><span id="valHnr" class="v mono">—</span></div>
+          <div class="stat-box"><span class="k">Breathiness</span><span id="valBreath" class="v mono">—</span></div>
+          <div class="stat-box"><span class="k">Spectral Tilt</span><span id="valTilt" class="v mono">—</span></div>
+          <div class="stat-box"><span class="k">Jitter / Shimmer</span><span id="valJitShim" class="v mono">—</span></div>
+          <div class="stat-box"><span class="k">Speaking Rate</span><span id="valRate" class="v mono">—</span></div>
+        </div>
+
+        <div class="panel-foot-row">
+          <span id="analyzeMeta" class="small muted mono"></span>
+          <button id="downloadProfileBtn" class="btn btn-ghost btn-sm">Download Profile .json</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: NEURAL VOICE GENERATION -->
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <span class="step-tag">STEP 2</span>
+          <h2>Generate New Voice from Text</h2>
+        </div>
+        <span class="small muted mono">16 kHz PCM &middot; Formant Vocoder</span>
+      </div>
+
+      <div class="field">
+        <label for="textInput">Text to Speak</label>
+        <textarea id="textInput" rows="4" maxlength="500" placeholder="Type anything you want LyreBird to speak using the analyzed voice...">Hello world! This new voice was generated from scratch by LyreBird, using zero external libraries.</textarea>
+        <div class="text-meta">
+          <div class="prompt-chips">
+            <button class="chip" data-text="Hello world! This new voice was generated from scratch by LyreBird, using zero external libraries.">Intro</button>
+            <button class="chip" data-text="Can you hear the pitch and vocals matching my original voice note?">Question</button>
+            <button class="chip" data-text="In 2026, building neural networks from scratch is still pure magic!">Number &amp; !</button>
+          </div>
+          <span id="charCount" class="mono small muted">93/500</span>
+        </div>
+      </div>
+
+      <div class="controls-card">
+        <div class="control-row">
+          <label class="toggle-wrap">
+            <input id="adaptToggle" type="checkbox" checked />
+            <span>Online Neural Speaker Adaptation</span>
+          </label>
+          <span class="small muted">Fine-tunes Adam weights on your voice frames</span>
+        </div>
+        <div class="control-row slider-row">
+          <label for="adaptSteps">Adaptation Steps</label>
+          <input id="adaptSteps" type="range" min="4" max="50" step="2" value="24" />
+          <span id="adaptStepsVal" class="mono">24</span>
+        </div>
+      </div>
+
+      <button id="synthesizeBtn" class="btn btn-primary btn-lg" disabled>
+        <span id="synthSpinner" class="spinner hidden"></span>
+        <span id="synthBtnLabel">Generate New Voice</span>
+      </button>
+
+      <div id="synthError" class="alert alert-error hidden"></div>
+
+      <!-- Output Card -->
+      <div id="outputEmpty" class="empty-state output-empty">
+        <p>Load a reference voice note in Step 1, enter your text, and click <strong>Generate New Voice</strong>.</p>
+      </div>
+
+      <div id="outputCard" class="output-card hidden">
+        <div class="output-head">
+          <div>
+            <span class="metric-label">SYNTHESIZED AUDIO</span>
+            <h3 id="outputSummary">Ready</h3>
+          </div>
+          <button id="downloadWavBtn" class="btn btn-ghost btn-sm">Download .wav</button>
+        </div>
+
+        <canvas id="outWaveCanvas" class="wave-canvas" width="600" height="100"></canvas>
+        <audio id="outAudioPlayer" controls class="full-audio"></audio>
+
+        <div class="match-card">
+          <div class="match-col">
+            <span class="metric-label">REFERENCE F0</span>
+            <strong id="matchRefF0" class="mono">—</strong>
+          </div>
+          <div class="match-arrow">→</div>
+          <div class="match-col">
+            <span class="metric-label">GENERATED F0</span>
+            <strong id="matchGenF0" class="mono">—</strong>
+          </div>
+          <div class="match-col">
+            <span class="metric-label">PITCH DELTA</span>
+            <strong id="matchDelta" class="mono badge-ok">—</strong>
+          </div>
+        </div>
+
+        <div class="phoneme-box">
+          <span class="metric-label">PHONEME SEQUENCE (FROM-SCRATCH G2P)</span>
+          <p id="phonemeText" class="mono small"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODEL LAB MODAL -->
+  <div id="trainModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="trainModalTitle">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-card">
+      <div class="panel-head">
+        <div>
+          <span class="step-tag">FROM-SCRATCH NEURAL ENGINE</span>
+          <h2 id="trainModalTitle">Model Lab</h2>
+        </div>
+        <button id="closeTrainBtn" class="btn btn-ghost btn-sm">Close</button>
+      </div>
+
+      <div class="metrics-grid modal-stats">
+        <div class="stat-box"><span class="k">Acoustic MSE</span><span id="statMse" class="v mono">—</span></div>
+        <div class="stat-box"><span class="k">Register Acc</span><span id="statRegAcc" class="v mono">—</span></div>
+        <div class="stat-box"><span class="k">Character Acc</span><span id="statCharAcc" class="v mono">—</span></div>
+      </div>
+
+      <div class="canvas-card">
+        <div class="canvas-head">
+          <span>Training Loss Curve (AcousticNeuralModel MSE)</span>
+          <span class="small muted mono">37 → 36 → 24 → 12 MLP · Adam</span>
+        </div>
+        <canvas id="lossCanvas" width="540" height="140"></canvas>
+      </div>
+
+      <div class="train-form">
+        <div class="mini-field">
+          <label for="trainEpochs">Epochs</label>
+          <input id="trainEpochs" type="number" min="4" max="60" value="28" />
+        </div>
+        <div class="mini-field">
+          <label for="trainLr">Learning Rate</label>
+          <input id="trainLr" type="number" min="0.001" max="0.05" step="0.001" value="0.012" />
+        </div>
+        <button id="retrainBtn" class="btn btn-primary">
+          <span id="trainSpinner" class="spinner hidden"></span>
+          <span id="retrainLabel">Retrain from Zero</span>
+        </button>
+      </div>
+      <p id="trainStatusMsg" class="small muted mono"></p>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
